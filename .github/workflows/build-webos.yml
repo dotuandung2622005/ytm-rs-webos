@@ -32,9 +32,10 @@ jobs:
       - name: Package IPK
         run: |
           VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          sh webos/ipk.sh target/armv7-unknown-linux-gnueabi/release/ytm-rs "$VER" target/webos
+          sudo sh webos/ipk.sh target/armv7-unknown-linux-gnueabi/release/ytm-rs "$VER" dist-webos
+          sudo chmod -R a+rX dist-webos
       - name: Upload IPK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ytm-rs-webos-ipk
-          path: target/webos/*.ipk
+          path: dist-webos/*.ipk
