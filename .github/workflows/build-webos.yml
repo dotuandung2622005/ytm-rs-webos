@@ -8,9 +8,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Build binary inside clean Debian Bookworm
+      - name: Build binary inside Debian Trixie
         run: |
-          docker run --rm -v "$PWD:/work" -w /work debian:bookworm-slim bash -euo pipefail -c '
+          docker run --rm -v "$PWD:/work" -w /work debian:trixie-slim bash -euo pipefail -c '
             dpkg --add-architecture armel
             apt-get update
             apt-get install -y --no-install-recommends \
