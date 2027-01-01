@@ -832,7 +832,7 @@ pub fn run(data_dir: PathBuf) -> eframe::Result {
             (sdl.gl_set_attribute)(SDL_GL_BLUE_SIZE, 8);
             (sdl.gl_set_attribute)(SDL_GL_DOUBLEBUFFER, 1);
             (sdl.gl_set_attribute)(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-            (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+            (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
             (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MINOR_VERSION, 0);
         }
         let flag_attempts: &[u32] = if windowed {
@@ -858,22 +858,22 @@ pub fn run(data_dir: PathBuf) -> eframe::Result {
         let mut gl_ctx = std::ptr::null_mut();
         let mut es2_compat = false;
         if !window.is_null() {
-            // Try OpenGL ES 2.0 first, then ES 3.0 on the same window (never destroy
-            // the Wayland surface on webOS SAM).
+            // Try OpenGL ES 3.0 first so frosted glass & background shaders work;
+            // fall back to ES 2.0 on the same window (never destroy the Wayland surface on webOS SAM).
             gl_ctx = unsafe { (sdl.gl_create_context)(window) };
             if !gl_ctx.is_null() {
-                es2_compat = true;
-                log::info!("webos: initialized SDL2 OpenGL ES 2.0");
+                log::info!("webos: initialized SDL2 OpenGL ES 3.0");
             } else {
-                log::warn!("webos: OpenGL ES 2.0 context failed ({}), trying ES 3.0", sdl.err());
+                log::warn!("webos: OpenGL ES 3.0 context failed ({}), falling back to ES 2.0", sdl.err());
                 unsafe {
                     (sdl.gl_set_attribute)(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-                    (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+                    (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
                     (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MINOR_VERSION, 0);
                 }
                 gl_ctx = unsafe { (sdl.gl_create_context)(window) };
                 if !gl_ctx.is_null() {
-                    log::info!("webos: initialized SDL2 OpenGL ES 3.0");
+                    es2_compat = true;
+                    log::info!("webos: initialized SDL2 OpenGL ES 2.0");
                 }
             }
         }
@@ -1330,8 +1330,10 @@ fn handle_sdl_event(
             let repeat = k.repeat != 0;
             state.modifiers = sdl_modifiers(k.keysym.mod_);
             let sym = k.keysym.sym;
+            let scancode = k.keysym.scancode;
 
             if pressed && !repeat {
+                log::info!("webos key: sym={sym} scancode={scancode}");
                 match sym {
                     WEBOS_KEY_BACK | SDLK_AC_BACK | SDLK_ESCAPE => {
                         if ctx.text_edit_focused() {
@@ -1373,6 +1375,41 @@ fn handle_sdl_event(
                         return;
                     }
                     _ => {}
+                }
+            }
+
+            // Remote D-pad navigation when not typing in a text box.
+            if !ctx.text_edit_focused() {
+                let is_up = sym == SDLK_UP || scancode == 82;
+                let is_down = sym == SDLK_DOWN || scancode == 81;
+                let is_left = sym == SDLK_LEFT || scancode == 80;
+                let is_right = sym == SDLK_RIGHT || scancode == 79;
+
+                if is_up || is_down {
+                    if pressed {
+                        state.events.push(egui::Event::MouseWheel {
+                            unit: egui::MouseWheelUnit::Line,
+                            delta: egui::vec2(0.0, if is_up { 3.0 } else { -3.0 }),
+                            phase: egui::TouchPhase::Move,
+                            modifiers: state.modifiers,
+                            source: egui::MouseWheelSource::Wheel,
+                        });
+                    }
+                    return;
+                }
+                if is_left || is_right {
+                    state.events.push(egui::Event::Key {
+                        key: egui::Key::Tab,
+                        physical_key: Some(egui::Key::Tab),
+                        pressed,
+                        repeat,
+                        modifiers: if is_left {
+                            egui::Modifiers::SHIFT
+                        } else {
+                            egui::Modifiers::NONE
+                        },
+                    });
+                    return;
                 }
             }
 
