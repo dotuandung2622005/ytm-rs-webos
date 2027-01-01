@@ -1019,7 +1019,7 @@ pub fn run(data_dir: PathBuf) -> eframe::Result {
     let (media_tx, media_rx) = unbounded();
     let media = media::Media::new(None, media_tx.clone(), media::Direct::new(audio.clone()), wake.clone());
 
-    let use_shader = std::env::var_os("YTM_NO_SHADER").is_none();
+    let use_shader = std::env::var_os("YTM_USE_SHADER").is_some();
     if use_shader {
         shader::install_glass(&gl);
     }
@@ -1378,8 +1378,28 @@ fn handle_sdl_event(
                 }
             }
 
-            // Remote D-pad navigation when not typing in a text box.
+            // Remote D-pad & MR24GA media shortcuts when not typing in a text box.
             if !ctx.text_edit_focused() {
+                if pressed && !repeat {
+                    match sym {
+                        // MR24GA CH+ / CH- -> Next / Previous track
+                        480 => {
+                            let _ = media_tx.send(media::MediaControlEvent::Next);
+                            return;
+                        }
+                        481 => {
+                            let _ = media_tx.send(media::MediaControlEvent::Previous);
+                            return;
+                        }
+                        // MR24GA '0' key -> Play / Pause toggle
+                        39 => {
+                            let _ = media_tx.send(media::MediaControlEvent::Toggle);
+                            return;
+                        }
+                        _ => {}
+                    }
+                }
+
                 // LG webOS SDL2 delivers raw HID scancodes (79..=82) directly in `sym`
                 // without SDLK_SCANCODE_MASK (1 << 30).
                 let is_up = sym == SDLK_UP || sym == 82 || scancode == 82;
@@ -1389,9 +1409,14 @@ fn handle_sdl_event(
 
                 if is_up || is_down {
                     if pressed {
+                        // Place egui's virtual pointer over the main scrollable content
+                        // so MouseWheel always scrolls even when the Magic Remote cursor is hidden.
+                        let rect = ctx.content_rect();
+                        let scroll_pos = egui::pos2(rect.width() * 0.55, rect.height() * 0.5);
+                        state.events.push(egui::Event::PointerMoved(scroll_pos));
                         state.events.push(egui::Event::MouseWheel {
                             unit: egui::MouseWheelUnit::Line,
-                            delta: egui::vec2(0.0, if is_up { 3.0 } else { -3.0 }),
+                            delta: egui::vec2(0.0, if is_up { 3.5 } else { -3.5 }),
                             phase: egui::TouchPhase::Move,
                             modifiers: state.modifiers,
                             source: egui::MouseWheelSource::Wheel,
