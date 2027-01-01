@@ -1054,6 +1054,7 @@ pub fn run(data_dir: PathBuf) -> eframe::Result {
         ime_preedit_active: false,
         native_ime_seen: false,
         clicked_this_frame: false,
+        last_pointer_pos: None,
     };
 
     while input.running {
@@ -1188,6 +1189,7 @@ struct SdlInputState {
     ime_preedit_active: bool,
     native_ime_seen: bool,
     clicked_this_frame: bool,
+    last_pointer_pos: Option<egui::Pos2>,
 }
 
 fn sync_sdl_ime(
@@ -1267,7 +1269,9 @@ fn handle_sdl_event(
         }
         SDL_MOUSEMOTION => {
             let m = unsafe { ev.motion };
-            state.events.push(egui::Event::PointerMoved(egui::pos2(m.x as f32 * pointer_scale, m.y as f32 * pointer_scale)));
+            let pos = egui::pos2(m.x as f32 * pointer_scale, m.y as f32 * pointer_scale);
+            state.last_pointer_pos = Some(pos);
+            state.events.push(egui::Event::PointerMoved(pos));
         }
         SDL_MOUSEBUTTONDOWN | SDL_MOUSEBUTTONUP => {
             let b = unsafe { ev.button };
@@ -1287,6 +1291,9 @@ fn handle_sdl_event(
         SDL_MOUSEWHEEL => {
             let w = unsafe { ev.wheel };
             let sign = if w.direction == SDL_MOUSEWHEEL_FLIPPED { -1.0 } else { 1.0 };
+            if let Some(pos) = state.last_pointer_pos {
+                state.events.push(egui::Event::PointerMoved(pos));
+            }
             state.events.push(egui::Event::MouseWheel {
                 unit: egui::MouseWheelUnit::Line,
                 delta: egui::vec2(w.x as f32 * sign, w.y as f32 * sign),
@@ -1294,6 +1301,7 @@ fn handle_sdl_event(
                 modifiers: state.modifiers,
                 source: egui::MouseWheelSource::Wheel,
             });
+            ctx.request_repaint();
         }
         SDL_TEXTEDITING => {
             let e = unsafe { ev.edit };
@@ -1421,6 +1429,10 @@ fn handle_sdl_event(
                             modifiers: state.modifiers,
                             source: egui::MouseWheelSource::Wheel,
                         });
+                        if let Some(prev) = state.last_pointer_pos {
+                            state.events.push(egui::Event::PointerMoved(prev));
+                        }
+                        ctx.request_repaint();
                     }
                     return;
                 }
