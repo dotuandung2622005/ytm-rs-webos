@@ -23,6 +23,8 @@ jobs:
             curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --target armv7-unknown-linux-gnueabi
             export PATH="/root/.cargo/bin:$PATH"
             cargo install cargo-zigbuild --locked
+            ATOMIC_DIR=$(dirname "$(find /usr -name "libatomic.a" -path "*arm*" | head -n1)")
+            export RUSTFLAGS="-C link-arg=-L${ATOMIC_DIR} -C link-arg=-latomic"
             export PKG_CONFIG_ALLOW_CROSS=1
             export PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabi/pkgconfig
             export PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabi/pkgconfig:/usr/share/pkgconfig
