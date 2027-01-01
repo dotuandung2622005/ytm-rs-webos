@@ -15,6 +15,7 @@ jobs:
             apt-get update
             apt-get install -y --no-install-recommends \
               ca-certificates curl gcc g++ libc6-dev make pkg-config \
+              clang libclang-dev \
               gcc-arm-linux-gnueabi g++-arm-linux-gnueabi \
               libssl-dev:armel libasound2-dev:armel
             curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --target armv7-unknown-linux-gnueabi
@@ -25,7 +26,8 @@ jobs:
             export PKG_CONFIG_ALLOW_CROSS=1
             export PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabi/pkgconfig
             export PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabi/pkgconfig:/usr/share/pkgconfig
-            cargo build --release --target armv7-unknown-linux-gnueabi --no-default-features --features webos
+            export BINDGEN_EXTRA_CLANG_ARGS="--target=arm-linux-gnueabi --sysroot=/usr/arm-linux-gnueabi"
+            cargo build --release --target armv7-unknown-linux-gnueabi --no-default-features --features webos,rquickjs/bindgen
           '
       - name: Package IPK
         run: |
