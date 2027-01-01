@@ -11,13 +11,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: armv7-unknown-linux-gnueabi
-      - uses: goto-bus-stop/setup-zig@v2
-        with:
-          version: 0.13.0
-      - name: Install cargo-zigbuild
-        run: cargo install cargo-zigbuild --locked
-      - name: Build IPK
-        run: sh webos/build.sh target/webos
+      - name: Install cross
+        run: cargo install cross --git https://github.com/cross-rs/cross
+      - name: Build binary
+        run: cross build --release --target armv7-unknown-linux-gnueabi --no-default-features --features webos
+      - name: Package IPK
+        run: |
+          VER=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          sh webos/ipk.sh target/armv7-unknown-linux-gnueabi/release/ytm-rs "$VER" target/webos
       - name: Upload IPK artifact
         uses: actions/upload-artifact@v4
         with:
