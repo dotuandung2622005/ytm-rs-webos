@@ -832,7 +832,7 @@ pub fn run(data_dir: PathBuf) -> eframe::Result {
             (sdl.gl_set_attribute)(SDL_GL_BLUE_SIZE, 8);
             (sdl.gl_set_attribute)(SDL_GL_DOUBLEBUFFER, 1);
             (sdl.gl_set_attribute)(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-            (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+            (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
             (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MINOR_VERSION, 0);
         }
         let flag_attempts: &[u32] = if windowed {
@@ -858,22 +858,22 @@ pub fn run(data_dir: PathBuf) -> eframe::Result {
         let mut gl_ctx = std::ptr::null_mut();
         let mut es2_compat = false;
         if !window.is_null() {
-            // Try OpenGL ES 2.0 first, then ES 3.0 on the same window (never destroy
-            // the Wayland surface on webOS SAM).
+            // Try OpenGL ES 3.0 first so frosted glass & background shaders work;
+            // fall back to ES 2.0 on the same window (never destroy the Wayland surface on webOS SAM).
             gl_ctx = unsafe { (sdl.gl_create_context)(window) };
             if !gl_ctx.is_null() {
-                es2_compat = true;
-                log::info!("webos: initialized SDL2 OpenGL ES 2.0");
+                log::info!("webos: initialized SDL2 OpenGL ES 3.0");
             } else {
-                log::warn!("webos: OpenGL ES 2.0 context failed ({}), trying ES 3.0", sdl.err());
+                log::warn!("webos: OpenGL ES 3.0 context failed ({}), falling back to ES 2.0", sdl.err());
                 unsafe {
                     (sdl.gl_set_attribute)(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-                    (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+                    (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
                     (sdl.gl_set_attribute)(SDL_GL_CONTEXT_MINOR_VERSION, 0);
                 }
                 gl_ctx = unsafe { (sdl.gl_create_context)(window) };
                 if !gl_ctx.is_null() {
-                    log::info!("webos: initialized SDL2 OpenGL ES 3.0");
+                    es2_compat = true;
+                    log::info!("webos: initialized SDL2 OpenGL ES 2.0");
                 }
             }
         }
@@ -1380,10 +1380,12 @@ fn handle_sdl_event(
 
             // Remote D-pad navigation when not typing in a text box.
             if !ctx.text_edit_focused() {
-                let is_up = sym == SDLK_UP || scancode == 82;
-                let is_down = sym == SDLK_DOWN || scancode == 81;
-                let is_left = sym == SDLK_LEFT || scancode == 80;
-                let is_right = sym == SDLK_RIGHT || scancode == 79;
+                // LG webOS SDL2 delivers raw HID scancodes (79..=82) directly in `sym`
+                // without SDLK_SCANCODE_MASK (1 << 30).
+                let is_up = sym == SDLK_UP || sym == 82 || scancode == 82;
+                let is_down = sym == SDLK_DOWN || sym == 81 || scancode == 81;
+                let is_left = sym == SDLK_LEFT || sym == 80 || scancode == 80;
+                let is_right = sym == SDLK_RIGHT || sym == 79 || scancode == 79;
 
                 if is_up || is_down {
                     if pressed {
@@ -1713,10 +1715,10 @@ fn sdl_key(sym: i32) -> Option<egui::Key> {
         SDLK_TAB => Key::Tab,
         SDLK_SPACE => Key::Space,
         SDLK_DELETE => Key::Delete,
-        SDLK_UP => Key::ArrowUp,
-        SDLK_DOWN => Key::ArrowDown,
-        SDLK_LEFT => Key::ArrowLeft,
-        SDLK_RIGHT => Key::ArrowRight,
+        SDLK_UP | 82 => Key::ArrowUp,
+        SDLK_DOWN | 81 => Key::ArrowDown,
+        SDLK_LEFT | 80 => Key::ArrowLeft,
+        SDLK_RIGHT | 79 => Key::ArrowRight,
         SDLK_HOME => Key::Home,
         SDLK_END => Key::End,
         SDLK_PAGEUP => Key::PageUp,
