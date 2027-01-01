@@ -1330,8 +1330,10 @@ fn handle_sdl_event(
             let repeat = k.repeat != 0;
             state.modifiers = sdl_modifiers(k.keysym.mod_);
             let sym = k.keysym.sym;
+            let scancode = k.keysym.scancode;
 
             if pressed && !repeat {
+                log::info!("webos key: sym={sym} scancode={scancode}");
                 match sym {
                     WEBOS_KEY_BACK | SDLK_AC_BACK | SDLK_ESCAPE => {
                         if ctx.text_edit_focused() {
@@ -1373,6 +1375,41 @@ fn handle_sdl_event(
                         return;
                     }
                     _ => {}
+                }
+            }
+
+            // Remote D-pad navigation when not typing in a text box.
+            if !ctx.text_edit_focused() {
+                let is_up = sym == SDLK_UP || scancode == 82;
+                let is_down = sym == SDLK_DOWN || scancode == 81;
+                let is_left = sym == SDLK_LEFT || scancode == 80;
+                let is_right = sym == SDLK_RIGHT || scancode == 79;
+
+                if is_up || is_down {
+                    if pressed {
+                        state.events.push(egui::Event::MouseWheel {
+                            unit: egui::MouseWheelUnit::Line,
+                            delta: egui::vec2(0.0, if is_up { 3.0 } else { -3.0 }),
+                            phase: egui::TouchPhase::Move,
+                            modifiers: state.modifiers,
+                            source: egui::MouseWheelSource::Wheel,
+                        });
+                    }
+                    return;
+                }
+                if is_left || is_right {
+                    state.events.push(egui::Event::Key {
+                        key: egui::Key::Tab,
+                        physical_key: Some(egui::Key::Tab),
+                        pressed,
+                        repeat,
+                        modifiers: if is_left {
+                            egui::Modifiers::SHIFT
+                        } else {
+                            egui::Modifiers::NONE
+                        },
+                    });
+                    return;
                 }
             }
 
