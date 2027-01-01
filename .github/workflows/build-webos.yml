@@ -8,26 +8,26 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Build binary inside Debian Trixie
+      - name: Build binary (glibc 2.35) inside Debian Trixie
         run: |
           docker run --rm -v "$PWD:/work" -w /work debian:trixie-slim bash -euo pipefail -c '
             dpkg --add-architecture armel
             apt-get update
             apt-get install -y --no-install-recommends \
-              ca-certificates curl gcc g++ libc6-dev make pkg-config \
+              ca-certificates curl xz-utils gcc g++ libc6-dev make pkg-config \
               clang libclang-dev \
               gcc-arm-linux-gnueabi g++-arm-linux-gnueabi \
               libssl-dev:armel libasound2-dev:armel
+            curl -sSL https://ziglang.org/download/0.13.0/zig-linux-x86_64-0.13.0.tar.xz | tar -xJ -C /usr/local
+            ln -sf /usr/local/zig-linux-x86_64-0.13.0/zig /usr/local/bin/zig
             curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --target armv7-unknown-linux-gnueabi
             export PATH="/root/.cargo/bin:$PATH"
-            export CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABI_LINKER=arm-linux-gnueabi-gcc
-            export CC_armv7_unknown_linux_gnueabi=arm-linux-gnueabi-gcc
-            export CXX_armv7_unknown_linux_gnueabi=arm-linux-gnueabi-g++
+            cargo install cargo-zigbuild --locked
             export PKG_CONFIG_ALLOW_CROSS=1
             export PKG_CONFIG_PATH=/usr/lib/arm-linux-gnueabi/pkgconfig
             export PKG_CONFIG_LIBDIR=/usr/lib/arm-linux-gnueabi/pkgconfig:/usr/share/pkgconfig
             export BINDGEN_EXTRA_CLANG_ARGS="--target=arm-linux-gnueabi --sysroot=/usr/arm-linux-gnueabi"
-            cargo build --release --target armv7-unknown-linux-gnueabi --no-default-features --features webos,rquickjs/bindgen
+            cargo zigbuild --release --target armv7-unknown-linux-gnueabi.2.35 --no-default-features --features webos,rquickjs/bindgen
           '
       - name: Package IPK
         run: |
